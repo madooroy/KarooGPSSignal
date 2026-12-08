@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GPS Signal</string>
+    <string name="extension_name">GPS Signal</string>
+
+    <!-- Karoo wraps titles longer than about 9-10 characters in a half-width field -->
+    <string name="sats_used">GPS Sats</string>
+    <string name="sats_used_description">Satellites used in the GPS fix (probe build)</string>
+</resources>

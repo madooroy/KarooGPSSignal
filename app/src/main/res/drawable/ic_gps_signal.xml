@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Receiver dot with three signal arcs above it -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,16m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M8.5,12.5a5,5 0,0 1,7 0M5.6,9.6a9,9 0,0 1,12.8 0M2.8,6.8a13,13 0,0 1,18.4 0" />
+</vector>

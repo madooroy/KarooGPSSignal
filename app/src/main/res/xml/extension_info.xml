@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Probe build: one plain numeric field so the probe can be watched on a ride page. The real fields come in
+     plan step 2. typeIds must match the Kotlin constants. -->
+<ExtensionInfo
+    displayName="@string/extension_name"
+    fitFile="false"
+    icon="@drawable/ic_gps_signal"
+    id="gpssignal">
+    <DataType
+        description="@string/sats_used_description"
+        displayName="@string/sats_used"
+        graphical="false"
+        icon="@drawable/ic_gps_signal"
+        typeId="sats_used" />
+</ExtensionInfo>

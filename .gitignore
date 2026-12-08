@@ -1,0 +1,12 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+local.properties
+*.iml
+*.logcat
+logs/
+*.log
+# Handoff notes live outside the repo (C:\dev\notes\KarooLive); never commit them
+Handoff*.md
+HANDOFF*.md
