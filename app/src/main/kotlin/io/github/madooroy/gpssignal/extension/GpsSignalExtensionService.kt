@@ -7,6 +7,7 @@ import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.extension.KarooExtension
 import io.hammerhead.karooext.internal.Emitter
+import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.DeveloperField
 import io.hammerhead.karooext.models.FieldValue
 import io.hammerhead.karooext.models.FitEffect
@@ -21,6 +22,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.roundToInt
@@ -54,11 +57,16 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
         Timber.i("Extension service created")
         monitor = GnssMonitor.get(this)
         karooSystem = KarooSystemService(this)
-        karooSystem.connect { connected ->
-            Timber.i("Karoo system connected=$connected")
-            if (connected) scope.launch { watchRide() }
-        }
+        karooSystem.connect { connected -> Timber.i("Karoo system connected=$connected") }
+        // Once: the consumer registers itself when the Karoo system connects (Pinion does the same). Launching it
+        // from the connect callback started another one on every reconnect (review, 2026-12-08).
+        scope.launch { watchRide() }
         scope.launch { everySecond() }
+        // The "last 10 min" strip starts afresh whenever the monitor starts, so it never joins readings from
+        // hours apart (review, 2026-12-08)
+        scope.launch {
+            monitor.state.map { it.running }.distinctUntilChanged().collect { running -> if (running) history.clearRolling() }
+        }
         // After an adb grant: the monitor may have been wanted before the permission existed
         scope.launch {
             while (true) {
@@ -83,10 +91,14 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
         }
     }
 
-    /** One value a second into the history (only while the monitor runs, i.e. something wants the signal). */
+    /**
+     * Once a second: Searching if the GPS has gone quiet, and one value into the history (only while the monitor
+     * runs, i.e. something wants the signal).
+     */
     private suspend fun everySecond() {
         while (true) {
             delay(1_000)
+            monitor.checkStale()
             val s = monitor.state.value
             if (s.running) {
                 history.addSecond(s.signal, recording = ride.value is RideState.Recording)
@@ -96,23 +108,23 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
     }
 
     /**
-     * The ride file (extension_info.xml has fitFile="true"): developer fields in every record while recording with a
-     * fix, "GPS Signal" (top-4 C/N0, dB-Hz), "GPS Sats Used" and "GPS Accuracy" (m); in the session "GPS Avg Signal"
-     * and "GPS Weak Time" (seconds weak, poor or without a fix), written when they change. A gap in the records means
-     * no fix.
+     * The ride file (extension_info.xml has fitFile="true"): developer fields in every record while recording with
+     * satellites in the fix, "GPS Signal" (smoothed top-4 C/N0, dB-Hz), "GPS Sats Used" and "GPS Accuracy" (m); in the
+     * session "GPS Avg Signal" and "GPS Weak Time" (seconds weak, poor or without a fix), written when they change. A
+     * gap in the records means no fix. Paced by Karoo's elapsed-time stream, as in Pinion and the karoo-ext sample,
+     * so each record second gets one write (a free-running 1 s loop drifted against it; review, 2026-12-08).
      */
     override fun startFit(emitter: Emitter<FitEffect>) {
         Timber.i("Ride file: recording the GPS signal")
         val job = scope.launch {
             var lastSession: Pair<Int?, Int>? = null
-            var seconds = 0
-            while (true) {
-                delay(1_000)
+            var ticks = 0
+            karooSystem.streamDataFlow(DataType.Type.ELAPSED_TIME).collect {
+                if (ride.value !is RideState.Recording) return@collect
                 val s = monitor.state.value
-                if (ride.value !is RideState.Recording) continue
                 val signal = s.signal
-                val used = s.summary?.used
-                if (s.fix && signal != null && used != null) {
+                val used = s.summary?.used ?: 0
+                if (s.fix && signal != null && used > 0) {
                     emitter.onNext(
                         WriteToRecordMesg(
                             listOfNotNull(
@@ -123,7 +135,7 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
                         ),
                     )
                 }
-                if (++seconds % 10 == 0) {
+                if (++ticks % 10 == 0) {
                     val stats = history.rideStats()
                     val now = stats.averageSignal?.roundToInt() to stats.weakSeconds
                     if (now != lastSession) {
@@ -149,7 +161,8 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
     override fun onDestroy() {
         Timber.i("Extension service destroyed")
         scope.cancel()
-        monitor.release(RIDE_HOLDER)
+        // Every holder this service gave out (ride and field views), even if Karoo never stopped a view
+        monitor.releaseAllExcept(MainActivityHolder)
         karooSystem.disconnect()
         super.onDestroy()
     }
@@ -158,6 +171,8 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
         /** Must match `id` in res/xml/extension_info.xml */
         const val EXTENSION_ID = "gpssignal"
         private const val RIDE_HOLDER = "ride"
+        /** The status screen's holder, which is not the service's to release */
+        private const val MainActivityHolder = io.github.madooroy.gpssignal.MainActivity.HOLDER
 
         // FIT developer fields, numbered from 0 for this extension; base types from the FIT SDK
         // (2 = uint8, 134 = uint32, 136 = float32)

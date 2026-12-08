@@ -184,7 +184,7 @@ class GpsFieldRenderer(
 
     fun sky(sats: List<Sat>) {
         // Key: the constellations being tracked, symbol and name, in a fixed order (GPS first)
-        val order = listOf(1, 3, 6, 5, 4)
+        val order = listOf(1, 3, 6, 5, 4, 2, 7)
         val present = sats.filter { it.cn0 > 0f }.map { it.constellation }.distinct()
             .sortedBy { order.indexOf(it).let { i -> if (i < 0) 99 else i } }
         val keyPaint = Paint(labelPaint).apply { color = fg; textAlign = Paint.Align.LEFT; textSize = labelPaint.textSize * 0.95f }
@@ -252,13 +252,14 @@ class GpsFieldRenderer(
         if (bottomRoom) {
             drawKeyRow(present, band.centerX() - rowWidth / 2f, band.bottom - rowH * 0.3f, keyPaint)
         } else if (sideRoom) {
-            // One line per constellation, with used / tracked counts
+            // One line per constellation, with used / tracked counts, as many lines as the cell has room for
             val lineH = keyPaint.textSize * 1.45f
             var y = band.top + keyPaint.textSize
-            for (c in present.take(5)) {
-                val list = sats.filter { it.constellation == c }
+            for (c in present) {
+                if (y > band.bottom) break
+                val tracked = sats.filter { it.constellation == c && it.cn0 > 0f }
                 shape(c, band.left + sym, y - keyPaint.textSize * 0.35f, sym, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = constellationColor(c) })
-                canvas.drawText("${SatSummary.constellationName(c)} ${list.count { it.usedInFix }}/${list.size}", band.left + 3 * sym, y, keyPaint)
+                canvas.drawText("${SatSummary.constellationName(c)} ${tracked.count { it.usedInFix }}/${tracked.size}", band.left + 3 * sym, y, keyPaint)
                 y += lineH
             }
         }
@@ -286,13 +287,26 @@ class GpsFieldRenderer(
         else -> 0xFFB48CFF.toInt() // SBAS, NavIC, other
     }
 
-    /** GPS circle, GLONASS diamond, Galileo square, BeiDou triangle, others circle */
+    /**
+     * One shape per constellation, so colour is never the only cue: GPS circle, GLONASS diamond, Galileo square,
+     * BeiDou triangle, QZSS triangle pointing down, others (SBAS, NavIC) a hexagon
+     */
     private fun shape(c: Int, x: Float, y: Float, s: Float, p: Paint) {
         when (c) {
             3 -> canvas.drawPath(Path().apply { moveTo(x, y - s * 1.25f); lineTo(x + s * 1.25f, y); lineTo(x, y + s * 1.25f); lineTo(x - s * 1.25f, y); close() }, p)
             6 -> canvas.drawRect(x - s, y - s, x + s, y + s, p)
             5 -> canvas.drawPath(Path().apply { moveTo(x, y - s * 1.2f); lineTo(x + s * 1.15f, y + s * 0.85f); lineTo(x - s * 1.15f, y + s * 0.85f); close() }, p)
-            else -> canvas.drawCircle(x, y, s, p)
+            4 -> canvas.drawPath(Path().apply { moveTo(x, y + s * 1.2f); lineTo(x + s * 1.15f, y - s * 0.85f); lineTo(x - s * 1.15f, y - s * 0.85f); close() }, p)
+            1 -> canvas.drawCircle(x, y, s, p)
+            else -> canvas.drawPath(Path().apply {
+                for (k in 0 until 6) {
+                    val a = Math.toRadians(60.0 * k).toFloat()
+                    val px = x + s * 1.1f * cos(a)
+                    val py = y + s * 1.1f * sin(a)
+                    if (k == 0) moveTo(px, py) else lineTo(px, py)
+                }
+                close()
+            }, p)
         }
     }
 

@@ -38,12 +38,12 @@ class FileLogTree(context: Context) : Timber.Tree() {
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         val now = Date()
         val line = buildString {
-            append(timeFormat.format(now)).append(' ').append(level(priority)).append(' ').append(message)
+            // The time is formatted on the writer thread: SimpleDateFormat is not thread-safe (review, 2026-12-08)
+            append(' ').append(level(priority)).append(' ').append(message)
             if (t != null) append('\n').append(Log.getStackTraceString(t))
             append('\n')
         }
-        val day = dayFormat.format(now)
-        writer.execute { write(day, line) }
+        writer.execute { write(dayFormat.format(now), timeFormat.format(now) + line) }
     }
 
     private fun write(day: String, line: String) {

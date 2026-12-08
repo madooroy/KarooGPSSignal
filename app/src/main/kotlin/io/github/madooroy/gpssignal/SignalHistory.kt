@@ -17,7 +17,13 @@ class SignalHistory(private val rollingSeconds: Int = 600) {
         rideActive = true
     }
 
-    /** The ride's values stay (shown until the next ride starts). */
+    /** Forget the rolling window (the monitor starts again after a break: old readings must not join new ones). */
+    @Synchronized
+    fun clearRolling() {
+        rolling.clear()
+    }
+
+    /** The ride's values stay (shown as the last ride until the next ride starts). */
     @Synchronized
     fun endRide() {
         rideActive = false

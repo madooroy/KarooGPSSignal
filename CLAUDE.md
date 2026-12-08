@@ -27,14 +27,14 @@ BeiDou satellites can report elevation 0 / azimuth 0 (position unknown).
 | `sats_used` | GPS Sats | numeric (Karoo draws it) | satellites used |
 | `satellites` | Satellites | drawn | used/in view; below: used per constellation |
 | `gps_accuracy` | GPS Accuracy | drawn | coloured dot (<=5 m green, <=15 amber, else red), profile unit big, other below |
-| `sky_view` | Sky View | drawn | horizon + 45 deg rings, north up; GPS circle, GLONASS diamond, Galileo square, BeiDou triangle; filled = used, hollow = tracked; size = C/N0; key of the constellations seen: beside the circle in a wide cell (with used/tracked counts), below it in a tall one, else in the title row |
-| `signal_ride` | Signal on Ride | drawn | bars over the ride (mean per column), colour = level; last 10 min before a ride; ride length top left |
+| `sky_view` | Sky View | drawn | horizon + 45 deg rings, north up; GPS circle, GLONASS diamond, Galileo square, BeiDou triangle, QZSS triangle down, others hexagon; filled = used, hollow = tracked; size = C/N0; key of the constellations seen: beside the circle in a wide cell (with used/tracked counts), below it in a tall one, else in the title row |
+| `signal_ride` | Signal on Ride | drawn | bars over the ride (mean per column), colour = level; "Signal on last ride" after it until the next; "Signal, last 10 min" before any ride (cleared each time the monitor starts); ride length top left |
 
 Levels (`SignalLevel`, top-4 C/N0 smoothed by `SignalSmoother`, alpha 0.3): Poor < 24 <= Weak < 29 <= Fair < 34 <= Good
 < 39 <= Excellent; a level is left only 1 dB past its edge; Searching after 3 reports without a fix.
 
 Ride file (`fitFile="true"`): records "GPS Signal" (dB-Hz, uint8), "GPS Sats Used" (uint8), "GPS Accuracy" (m,
-float32), each second while recording with a fix; session "GPS Avg Signal" (uint8) and "GPS Weak Time" (s below Fair
+float32), each second while recording with satellites used (paced by Karoo's ELAPSED_TIME stream, as Pinion); session "GPS Avg Signal" (uint8) and "GPS Weak Time" (s below Fair
 or without a fix, uint32), written every 10 s when changed. Developer field numbers 0-4.
 
 ## Layout
@@ -45,14 +45,20 @@ or without a fix, uint32), written every 10 s when changed. Developer field numb
 - `GnssMonitor.kt`: singleton. **Passive provider only** (desk-test switch on the status screen asks the GPS
   provider, never kept). GnssStatus + location (accuracy, GPS provider fixes only) on its own HandlerThread;
   `StateFlow<GpsState>`. Runs while held: each field view/stream (holder per view), the ride, the status screen.
-  Logs a `SAT` line every 10 s and each level change.
-- `extension/GpsSignalExtensionService.kt`: ride state (holds the monitor during a ride), history tick each second,
-  `startFit`. Retries the monitor every 15 s after an adb grant.
+  Logs a `SAT` line every 10 s and each level change. Searching when GNSS stops or no report comes for 3 s
+  (`checkStale`, called each second by the service), so the fields never freeze on the last reading. Each start uses
+  fresh listeners with a generation number; late reports from a stopped run are dropped. `releaseAllExcept` lets the
+  service drop every holder it gave out when it is destroyed.
+- `extension/GpsSignalExtensionService.kt`: ride state (one RideState consumer, registered once in `onCreate`; holds
+  the monitor during a ride), stale check and history tick each second, `startFit`. Retries the monitor every 15 s
+  after a permission grant.
 - `extension/GpsDrawnDataType.kt` (`GpsField` enum, `Samples` for the profile editor) + `GpsFieldRenderer.kt`:
   one bitmap per field in Karoo's fonts (`relative`, `ibm-plex-sans-condensed`), label top right, transparent
   background, redraw at most once a second. `res/layout/field_image.xml`.
 - `extension/SatsUsedDataType.kt`: the numeric GPS Sats field.
-- `MainActivity.kt`: asks for location (Android's prompt works on the Karoo 2 too), live status, desk test switch.
+- `MainActivity.kt`: asks for location (Android's prompt works on the Karoo 2 too). Precise location is needed:
+  with "approximate" only (Android 12+) or a refusal it says so and shows a button to ask again, or to open the
+  app's settings once Android stops showing its prompt. Live status, desk test switch.
 
 ## Build and install (author's laptop)
 
@@ -63,6 +69,17 @@ or without a fix, uint32), written every 10 s when changed. Developer field numb
 - Release APKs signed with the laptop's debug key; keep it that way so updates install over earlier versions.
 - CI (`.github/workflows/build.yml`) runs `testDebugUnitTest assembleDebug` on every push, reading karoo-ext with
   the workflow's `GITHUB_TOKEN`, and keeps the debug APK as an artifact.
+
+## Review (2026-12-08, before 0.1.0)
+
+An independent review agent read the code. Fixed: fields froze on the last reading when the GPS stopped; the ride
+file was written on a free-running 1 s loop; a ride watcher started on every Karoo reconnect; holders could outlive
+the service; stale reports after a restart; the rolling strip joined runs hours apart; shared SimpleDateFormat in
+FileLogTree (Pinion has the same code); Sky View key counted untracked satellites and could overflow; QZSS looked
+like GPS; probe leftovers removed. **Open, needs a Karoo 3:** Android 10+ delivers location only while the app counts
+as in use, unless it has background location; whether Karoo's binding of the extension service passes that on is
+unknown. If a Karoo 3 rider sees Searching with the status screen closed, add ACCESS_BACKGROUND_LOCATION ("Allow all
+the time").
 
 ## Releases
 

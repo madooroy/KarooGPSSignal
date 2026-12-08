@@ -16,6 +16,15 @@ class SignalHistoryTest {
     }
 
     @Test
+    fun rollingWindowStartsAfresh() {
+        val h = SignalHistory()
+        h.addSecond(30.0, false)
+        h.clearRolling()
+        h.addSecond(35.0, false)
+        assertEquals(listOf(35.0), h.columns(10))
+    }
+
+    @Test
     fun rideCountsOnlyRecordingSeconds() {
         val h = SignalHistory()
         h.addSecond(20.0, false)
@@ -54,5 +63,6 @@ class SignalHistoryTest {
         assertEquals(Triple("±1", "m", "±1 ft"), Units.accuracy(0.4, imperial = false))
         assertEquals("0:41", Units.duration(41))
         assertEquals("2:05", Units.duration(125))
+        assertEquals("1:15:12", Units.duration(4512))
     }
 }
