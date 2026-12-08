@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -29,6 +30,16 @@ class MainActivity : Activity() {
         probe = GnssProbe.get(this)
         val padding = (16 * resources.displayMetrics.density).toInt()
         status = TextView(this).apply { textSize = 18f }
+        // Test switch: own 1 s GPS request, or passive (only fixes the Karoo's ride app already causes). Each tap
+        // switches; kept across restarts, and the extension service uses it too.
+        val mode = Button(this).apply {
+            text = "Mode: ${probe.state.value.mode.label}"
+            setOnClickListener {
+                val next = if (probe.state.value.mode == ProbeMode.OWN) ProbeMode.PASSIVE else ProbeMode.OWN
+                probe.setMode(next)
+                text = "Mode: ${next.label}"
+            }
+        }
         val help = TextView(this).apply {
             textSize = 14f
             setPadding(0, padding, 0, 0)
@@ -41,6 +52,7 @@ class MainActivity : Activity() {
                     LinearLayout(this@MainActivity).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(padding, padding, padding, padding)
+                        addView(mode)
                         addView(status)
                         addView(help)
                     }
@@ -88,7 +100,7 @@ class MainActivity : Activity() {
         if (sum == null) {
             append("No satellite report yet\n")
         } else {
-            append("Satellites used ${sum.used} of ${sum.inView} in view\n")
+            append("Satellites used ${sum.used} of ${sum.inView} in view, orbit data ${sum.withEphemeris}\n")
             sum.byConstellation.forEach { (n, u, v) -> append("  $n  $u / $v\n") }
             append("C/N0 used avg ${f(sum.meanCn0Used)}  top4 ${f(sum.top4Cn0)}  max ${f(sum.maxCn0)} dB-Hz\n")
             if (sum.lowBand > 0) append("L5 band satellites: ${sum.lowBand}\n")

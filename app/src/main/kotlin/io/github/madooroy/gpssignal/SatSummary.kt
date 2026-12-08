@@ -15,7 +15,26 @@ data class Sat(
     val usedInFix: Boolean,
     /** Carrier frequency, when the chip reports it (tells L1 from L5) */
     val carrierHz: Float? = null,
+    /** The satellite's own orbit data (ephemeris) has been received: it can be used for a fix */
+    val hasEphemeris: Boolean = false,
+    /** Almanac (rough orbits of the whole constellation) known for it */
+    val hasAlmanac: Boolean = false,
 )
+
+/**
+ * The stages of Garmin's classic satellite page: no bar while searching, a hollow bar while the receiver is collecting
+ * the satellite's data, a solid bar once it can be used.
+ */
+enum class SatStage(val mark: Char) {
+    /** In view (from the almanac) but not tracked: C/N0 0 */
+    SEARCHING(' '),
+    /** Tracked, orbit data not yet received */
+    COLLECTING('-'),
+    /** Tracked with orbit data, not used in the fix */
+    READY('+'),
+    /** Used in the fix */
+    USED('*'),
+}
 
 /** What one GnssStatus callback adds up to. */
 data class Summary(
@@ -30,6 +49,8 @@ data class Summary(
     val maxCn0: Double?,
     /** Satellites reported on the lower band (L5 / E5a / B2a), Karoo 3 only */
     val lowBand: Int,
+    /** Satellites whose orbit data (ephemeris) has been received */
+    val withEphemeris: Int = 0,
 )
 
 object SatSummary {
@@ -45,6 +66,13 @@ object SatSummary {
         carrierHz == null || carrierHz <= 0f -> null
         carrierHz < 1.3e9f -> "L5"
         else -> "L1"
+    }
+
+    fun stage(sat: Sat): SatStage = when {
+        sat.usedInFix -> SatStage.USED
+        sat.cn0 <= 0f -> SatStage.SEARCHING
+        sat.hasEphemeris -> SatStage.READY
+        else -> SatStage.COLLECTING
     }
 
     fun summarize(sats: List<Sat>): Summary {
@@ -63,6 +91,7 @@ object SatSummary {
             top4Cn0 = tracked.take(4).takeIf { it.isNotEmpty() }?.average(),
             maxCn0 = tracked.firstOrNull(),
             lowBand = sats.count { band(it.carrierHz) == "L5" },
+            withEphemeris = sats.count { it.hasEphemeris },
         )
     }
 
@@ -78,18 +107,24 @@ object SatSummary {
         append(" top4 ").append(fmt(s.top4Cn0))
         append(" max ").append(fmt(s.maxCn0))
         if (s.lowBand > 0) append(" L5 ").append(s.lowBand)
+        append(" eph ").append(s.withEphemeris)
     }
 
-    /** Every satellite, for the detailed line every 10 s: `GPS12*41 e45 a120 L1` (`*` = used in the fix) */
+    /**
+     * Every satellite, for the detailed line every 10 s: `GPS12*41 e45 a120 L1`. The mark after the number is the
+     * [SatStage]: `*` used, `+` ready (orbit data, not used), `-` collecting, space searching; `A` after the azimuth
+     * when the almanac is known.
+     */
     fun detailLine(sats: List<Sat>): String =
-        sats.sortedWith(compareByDescending<Sat> { it.usedInFix }.thenByDescending { it.cn0 })
+        sats.sortedWith(compareByDescending<Sat> { stage(it).ordinal }.thenByDescending { it.cn0 })
             .joinToString("; ") { sat ->
                 buildString {
                     append(constellationName(sat.constellation)).append(sat.svid)
-                    append(if (sat.usedInFix) '*' else ' ')
+                    append(stage(sat).mark)
                     append(sat.cn0.roundToInt())
                     append(" e").append(sat.elevation.roundToInt())
                     append(" a").append(sat.azimuth.roundToInt())
+                    if (sat.hasAlmanac) append('A')
                     band(sat.carrierHz)?.let { append(' ').append(it) }
                 }
             }

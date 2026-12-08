@@ -34,7 +34,16 @@ data class ProbeState(
     val karooStream: String? = null,
     val ttffMs: Int? = null,
     val callbacks: Long = 0,
+    val mode: ProbeMode = ProbeMode.OWN,
 )
+
+/**
+ * How the probe gets satellite data.
+ * - OWN: asks the GPS for a fix every second itself, so the GPS is on whenever the probe runs (home screen too).
+ * - PASSIVE: asks only for fixes some other app already caused (Karoo's ride app). Never turns the GPS on. The
+ *   question for the probe: does GnssStatus still arrive this way while a ride page is open or a ride recording?
+ */
+enum class ProbeMode(val label: String) { OWN("own 1 s request"), PASSIVE("passive (Karoo's GPS only)") }
 
 /**
  * Plan step 1: log what the Karoo's GPS reports, to design the real fields around real numbers.
@@ -55,7 +64,10 @@ data class ProbeState(
 class GnssProbe private constructor(private val context: Context) {
 
     private val lm = context.getSystemService(LocationManager::class.java)
-    private val _state = MutableStateFlow(ProbeState())
+    private val prefs = context.getSharedPreferences("probe", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(
+        ProbeState(mode = runCatching { ProbeMode.valueOf(prefs.getString("mode", null) ?: "OWN") }.getOrDefault(ProbeMode.OWN))
+    )
     val state: StateFlow<ProbeState> = _state.asStateFlow()
 
     private val holders = mutableSetOf<String>()
@@ -92,6 +104,18 @@ class GnssProbe private constructor(private val context: Context) {
         if (holders.isNotEmpty() && !_state.value.running) start()
     }
 
+    /** Switch between own request and passive; kept across restarts. Restarts the listeners if running. */
+    @Synchronized
+    fun setMode(mode: ProbeMode) {
+        if (mode == _state.value.mode) return
+        prefs.edit().putString("mode", mode.name).apply()
+        Timber.i("Probe mode: ${mode.label}")
+        val wasRunning = _state.value.running
+        if (wasRunning) stop()
+        _state.update { it.copy(mode = mode, summary = null, androidAccuracy = null, ttffMs = null) }
+        if (wasRunning || holders.isNotEmpty()) start()
+    }
+
     fun hasPermission() =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -116,7 +140,9 @@ class GnssProbe private constructor(private val context: Context) {
         startedAt = SystemClock.elapsedRealtime()
         firstFixLogged = false
         try {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener, t.looper)
+            val provider = if (_state.value.mode == ProbeMode.PASSIVE) LocationManager.PASSIVE_PROVIDER else LocationManager.GPS_PROVIDER
+            Timber.i("Probe mode: ${_state.value.mode.label}; requesting $provider")
+            lm.requestLocationUpdates(provider, 1000L, 0f, locationListener, t.looper)
             val gnssOk = lm.registerGnssStatusCallback(gnssCallback, h)
             val nmeaOk = lm.addNmeaListener(nmeaListener, h)
             Timber.i("Registered: GnssStatus callback=$gnssOk, NMEA listener=$nmeaOk")
@@ -169,6 +195,8 @@ class GnssProbe private constructor(private val context: Context) {
                     azimuth = status.getAzimuthDegrees(i),
                     usedInFix = status.usedInFix(i),
                     carrierHz = if (status.hasCarrierFrequencyHz(i)) status.getCarrierFrequencyHz(i) else null,
+                    hasEphemeris = status.hasEphemerisData(i),
+                    hasAlmanac = status.hasAlmanacData(i),
                 )
             }
             val summary = SatSummary.summarize(sats)
@@ -178,7 +206,7 @@ class GnssProbe private constructor(private val context: Context) {
                 lastSummaryLog = now
                 val s = _state.value
                 Timber.d(
-                    "SAT ${SatSummary.summaryLine(summary)} | acc android ${fmt(s.androidAccuracy?.toDouble())}" +
+                    "SAT ${if (s.mode == ProbeMode.PASSIVE) "P" else "O"} ${SatSummary.summaryLine(summary)} | acc android ${fmt(s.androidAccuracy?.toDouble())}" +
                         " karoo ${fmt(s.karooAccuracy)} (${s.karooStream ?: "-"})"
                 )
             }

@@ -12,7 +12,8 @@ file, `KarooExtension` service with `DataTypeImpl` fields.
 
 **Probe build 0.0.1-probe (plan step 1).** Logs what the Karoo's GPS reports; one numeric field "GPS Sats". Questions
 it should answer: does `GnssStatus` work on the Karoo after the adb grant, what C/N0 values come in open sky and under
-trees, and is Karoo's `LOC_ACCURACY` meaningful (and in what unit) next to Android's own accuracy.
+trees, is Karoo's `LOC_ACCURACY` meaningful (and in what unit) next to Android's own accuracy, and (battery) does GnssStatus
+still arrive in **passive** mode, i.e. without our own GPS request, while Karoo's ride app has the GPS on.
 
 Next (step 2): the real fields (GPS Signal bars, Satellites, GPS Accuracy in m and ft, Sky view, Signal on this ride)
 and FIT developer fields, designed around the probe's numbers.
@@ -23,7 +24,12 @@ and FIT developer fields, designed around the probe's numbers.
   `Nmea.blankPosition`. Pure Kotlin, covered by `SatSummaryTest`.
 - `GnssProbe.kt`: process-wide singleton. While held (`acquire`/`release`) it requests GPS location updates (1 s;
   GnssStatus is only delivered while location is requested), registers a `GnssStatus.Callback` and an NMEA listener on
-  its own HandlerThread, and publishes `StateFlow<ProbeState>`.
+  its own HandlerThread, and publishes `StateFlow<ProbeState>`. `ProbeMode` (button on the status screen, kept in
+  prefs): OWN = GPS provider 1 s (turns the GPS on, also on the home screen), PASSIVE = passive provider (never turns
+  it on; only what Karoo's ride app causes). The real build should use passive if it works, and listen only while a
+  GPS field or a ride is running.
+- `SatStage` (in `SatSummary.kt`): Garmin's classic satellite page stages, searching (C/N0 0), collecting (tracked, no
+  ephemeris), ready (ephemeris, not used), used.
 - `extension/GpsSignalExtensionService.kt`: holds the probe while Karoo keeps the service; logs Karoo's `LOCATION`
   stream (state changes, values every 10 s without lat/lon) and ride state.
 - `extension/SatsUsedDataType.kt`: field `sats_used`. Searching until satellites are used, NotAvailable without the
@@ -33,9 +39,10 @@ and FIT developer fields, designed around the probe's numbers.
 
 ## Probe log lines (tag `GpsSignal`)
 
-- `SAT used 9/14 [GPS 6/8 GLO 3/5 QZS 0/1] cn0 used 31.2 top4 38.5 max 41.0 | acc android 4.0 karoo 3.8 (Streaming)`
-  once a second.
-- `SATS n: GPS12*41 e45 a120 L1; ...` every 10 s (`*` = used in the fix; C/N0, elevation, azimuth, band if reported).
+- `SAT O used 9/14 [GPS 6/8 GLO 3/5 QZS 0/1] cn0 used 31.2 top4 38.5 max 41.0 eph 11 | acc android 4.0 karoo 3.8
+  (Streaming)` once a second (`O` own request, `P` passive; `eph` = satellites with orbit data).
+- `SATS n: GPS12*41 e45 a120A L1; ...` every 10 s. Mark after the number: `*` used, `+` ready, `-` collecting, space
+  searching; then C/N0, elevation, azimuth (`A` = almanac known), band if reported.
 - `LOC ...` every 10 s: Android fix accuracy, speed, altitude, vertical accuracy, age, extras.
 - `NMEA <GGA> | <GSA>` every 10 s, position blanked.
 - `KLOC ...` every 10 s: Karoo LOCATION fields except lat/lon; the first one lists the field ids.
