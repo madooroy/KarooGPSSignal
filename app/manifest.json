@@ -1,0 +1,18 @@
+{
+  "label": "GPS Signal",
+  "packageName": "io.github.madooroy.gpssignal",
+  "latestApkUrl": "https://github.com/madooroy/KarooGPSSignal/releases/download/v0.1.0/karoo-gps-signal-0.1.0.apk",
+  "latestVersion": "0.1.0",
+  "latestVersionCode": 2,
+  "developer": "madooroy",
+  "description": "GPS signal data fields: signal bars and level from the strongest satellites, satellites used / in view, GPS accuracy in metres and feet, a sky view of the satellites like the classic Garmin satellite page, and the signal over the ride. Saves the signal, satellites and accuracy in the ride file. Reads the Karoo's own GPS and never switches it on. Unofficial: not affiliated with Hammerhead.",
+  "releaseNotes": "First release: GPS Signal, Satellites, GPS Accuracy, Sky View, Signal on Ride and GPS Sats fields, and the signal saved in the ride file. After installing, open GPS Signal once and allow location, then add the fields to a ride page.",
+  "screenshotUrls": [
+    "https://raw.githubusercontent.com/madooroy/KarooGPSSignal/main/docs/ride-page-levels.png",
+    "https://raw.githubusercontent.com/madooroy/KarooGPSSignal/main/docs/sky-view.png"
+  ],
+  "tags": [
+    "data-fields",
+    "gps"
+  ]
+}

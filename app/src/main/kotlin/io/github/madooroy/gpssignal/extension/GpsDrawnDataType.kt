@@ -142,7 +142,11 @@ class GpsDrawnDataType(
                 } else {
                     val ride = history.showsRide()
                     r.strip(
-                        if (ride) "Signal on this ride" else "Signal, last 10 min",
+                        when {
+                            history.rideActive -> "Signal on this ride"
+                            ride -> "Signal on last ride"
+                            else -> "Signal, last 10 min"
+                        },
                         if (ride) Units.rideLength(history.seconds()) else null,
                         history.columns(maxColumns),
                         maxColumns,

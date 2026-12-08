@@ -2,7 +2,11 @@ package io.github.madooroy.gpssignal
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.view.View
 import android.os.Bundle
 import android.os.SystemClock
 import android.widget.Button
@@ -17,7 +21,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Opened from the Karoo app list. Asks for the location permission (on a Karoo 3; on a Karoo 2 grant it with adb),
+ * Opened from the Karoo app list. Asks for the location permission (Android's prompt, Karoo 2 and 3; adb also works),
  * and shows what the fields would show. Passive like the fields, so with the Karoo's GPS off it shows Searching; the
  * desk-test button asks the GPS for fixes itself while this screen is open (never kept).
  */
@@ -27,6 +31,10 @@ class MainActivity : Activity() {
     private lateinit var monitor: GnssMonitor
     private lateinit var status: TextView
     private lateinit var test: Button
+    private lateinit var allow: Button
+
+    /** Android stops showing its prompt after a firm "no"; then the button opens the app's settings instead */
+    private var askedAndRefused = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +43,18 @@ class MainActivity : Activity() {
         status = TextView(this).apply { textSize = 18f }
         test = Button(this).apply {
             setOnClickListener { monitor.setOwnRequest(!monitor.state.value.ownRequest) }
+        }
+        allow = Button(this).apply {
+            text = "Allow precise location"
+            setOnClickListener {
+                if (askedAndRefused) {
+                    startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+                    )
+                } else {
+                    askForLocation()
+                }
+            }
         }
         val help = TextView(this).apply {
             textSize = 14f
@@ -50,21 +70,31 @@ class MainActivity : Activity() {
                         orientation = LinearLayout.VERTICAL
                         setPadding(padding, padding, padding, padding)
                         addView(status)
+                        addView(allow)
                         addView(test)
                         addView(help)
                     },
                 )
             },
         )
-        if (!monitor.hasPermission()) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 0)
-        }
+        if (!monitor.hasPermission()) askForLocation()
+    }
+
+    private fun askForLocation() {
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 0)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+        // Only precise (fine) location gives satellite data; "approximate" alone is not enough (Android 12+)
+        if (monitor.hasPermission()) {
             monitor.restartIfNeeded()
+        } else {
+            askedAndRefused = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            monitor.restartIfNeeded()
+            // The state may not change (still no permission), so redraw the advice and the button here
+            status.text = render(monitor.state.value)
+            allow.text = if (askedAndRefused) "Open settings to allow location" else "Allow precise location"
         }
     }
 
@@ -74,6 +104,8 @@ class MainActivity : Activity() {
         job = scope.launch {
             monitor.state.collect {
                 status.text = render(it)
+                allow.visibility = if (monitor.hasPermission()) View.GONE else View.VISIBLE
+                allow.text = if (askedAndRefused) "Open settings to allow location" else "Allow precise location"
                 test.text = if (it.ownRequest) "Desk test: GPS on (tap to stop)" else "Desk test: switch the GPS on"
             }
         }
@@ -92,8 +124,13 @@ class MainActivity : Activity() {
     }
 
     private fun render(s: GpsState): String = buildString {
-        if (!s.permission) {
-            append("No location permission.\n\nKaroo 2: run\nadb shell pm grant $packageName android.permission.ACCESS_FINE_LOCATION\n")
+        if (!monitor.hasPermission()) {
+            append("GPS Signal needs precise location to read the satellites (approximate location is not enough).\n\n")
+            append(
+                if (askedAndRefused) "Open the settings below, choose Permissions, Location, and allow it with precise location on.\n"
+                else "Tap the button below and allow it.\n",
+            )
+            append("\nOr with adb:\nadb shell pm grant $packageName android.permission.ACCESS_FINE_LOCATION\n")
             return@buildString
         }
         val word = s.level.name.lowercase().replaceFirstChar { it.uppercase() }
@@ -110,6 +147,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val HOLDER = "status screen"
+        /** Also used by the service, which releases every other holder when it goes */
+        const val HOLDER = "status screen"
     }
 }

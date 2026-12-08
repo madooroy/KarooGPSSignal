@@ -43,7 +43,7 @@ data class GpsState(
  * Reads the satellite data the Karoo's GPS already produces. **Passive only**: it never turns the GPS on (the probe
  * of 2026-12-08 showed GnssStatus arrives with a passive request while Karoo's GPS runs), so it costs next to no
  * battery. Runs while someone holds it ([acquire]/[release]): each GPS field on screen, a running ride, the status
- * screen. While the GPS is off the fields show Searching.
+ * screen. While the GPS is off the fields show Searching (GNSS stopped, or no report for [STALE_MS]).
  *
  * Logs (tag GpsSignal): start/stop, level changes, and every 10 s a `SAT` summary line.
  */
@@ -56,9 +56,17 @@ class GnssMonitor private constructor(private val context: Context) {
 
     private val holders = mutableSetOf<String>()
     private var thread: HandlerThread? = null
+    private var listeners: Listeners? = null
     private val smoother = SignalSmoother()
     private var lastLocationAt = 0L
+    private var lastStatusAt = 0L
     private var lastSummaryLog = 0L
+
+    /**
+     * Each start registers fresh listeners with their own generation. A report still queued on a stopped thread
+     * belongs to an old generation and is dropped, so it cannot write into a fresh state (review, 2026-12-08).
+     */
+    private var generation = 0
 
     @Synchronized
     fun acquire(holder: String) {
@@ -79,7 +87,17 @@ class GnssMonitor private constructor(private val context: Context) {
         }
     }
 
-    /** Started again by the service once a permission arrives (adb grant), and by field streams. */
+    /** When the service goes, every holder it gave out goes with it, even if Karoo never stopped those views. */
+    @Synchronized
+    fun releaseAllExcept(keep: String) {
+        val gone = holders.filter { it != keep }
+        if (gone.isEmpty()) return
+        holders.removeAll(gone.toSet())
+        Timber.i("Released ${gone.size} holder(s) with the service")
+        if (holders.isEmpty()) stop()
+    }
+
+    /** Started again by the service once a permission arrives (adb grant or the prompt), and by field streams. */
     @Synchronized
     fun restartIfNeeded() {
         if (holders.isNotEmpty() && !_state.value.running) start()
@@ -97,6 +115,19 @@ class GnssMonitor private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * Called once a second by the service. With the Karoo's GPS off no reports come at all, so without this the
+     * fields would keep the last reading (review, 2026-12-08): after [STALE_MS] without a report, show Searching.
+     */
+    @Synchronized
+    fun checkStale(now: Long = SystemClock.elapsedRealtime()) {
+        val s = _state.value
+        if (s.running && s.level != SignalLevel.SEARCHING && now - lastStatusAt > STALE_MS) {
+            Timber.i("No satellite report for ${(now - lastStatusAt) / 1000} s: GPS off? Searching")
+            toSearching(now)
+        }
+    }
+
     fun hasPermission() =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -104,99 +135,147 @@ class GnssMonitor private constructor(private val context: Context) {
         val permitted = hasPermission()
         _state.update { it.copy(permission = permitted) }
         if (!permitted) {
-            Timber.w("No ACCESS_FINE_LOCATION: grant it with adb (Karoo 2) or open GPS Signal (Karoo 3)")
+            Timber.w("No ACCESS_FINE_LOCATION: open GPS Signal once and allow precise location (or grant it with adb)")
             return
         }
+        val gen = ++generation
         val t = HandlerThread("gnss-monitor").also { it.start() }
+        val l = Listeners(gen)
         thread = t
+        listeners = l
         smoother.reset()
+        val now = SystemClock.elapsedRealtime()
+        lastStatusAt = now
+        lastLocationAt = 0L
+        // A fresh state: nothing from an earlier run carries over
+        _state.value = GpsState(running = true, permission = true, ownRequest = _state.value.ownRequest, searchingSince = now)
         try {
             val provider = if (_state.value.ownRequest) LocationManager.GPS_PROVIDER else LocationManager.PASSIVE_PROVIDER
-            lm.requestLocationUpdates(provider, 1000L, 0f, locationListener, t.looper)
-            lm.registerGnssStatusCallback(gnssCallback, Handler(t.looper))
+            lm.requestLocationUpdates(provider, 1000L, 0f, l.location, t.looper)
+            lm.registerGnssStatusCallback(l.gnss, Handler(t.looper))
             Timber.i("Monitor started ($provider)")
-            _state.update {
-                it.copy(running = true, searchingSince = SystemClock.elapsedRealtime(), level = SignalLevel.SEARCHING, signal = null)
-            }
         } catch (e: Exception) {
             Timber.e(e, "Could not start the monitor")
             stopListeners()
+            _state.update { it.copy(running = false, searchingSince = null) }
         }
     }
 
     private fun stop() {
         stopListeners()
-        _state.update { GpsState(permission = it.permission, ownRequest = it.ownRequest) }
+        _state.value = GpsState(permission = _state.value.permission, ownRequest = _state.value.ownRequest)
         Timber.i("Monitor stopped")
     }
 
     private fun stopListeners() {
-        runCatching { lm.removeUpdates(locationListener) }
-        runCatching { lm.unregisterGnssStatusCallback(gnssCallback) }
+        generation++
+        listeners?.let { l ->
+            runCatching { lm.removeUpdates(l.location) }
+            runCatching { lm.unregisterGnssStatusCallback(l.gnss) }
+        }
+        listeners = null
         thread?.quitSafely()
         thread = null
     }
 
-    private val gnssCallback = object : GnssStatus.Callback() {
-        override fun onStopped() {
-            Timber.i("GNSS stopped")
-        }
-
-        override fun onSatelliteStatusChanged(status: GnssStatus) {
-            val sats = (0 until status.satelliteCount).map { i ->
-                Sat(
-                    constellation = status.getConstellationType(i),
-                    svid = status.getSvid(i),
-                    cn0 = status.getCn0DbHz(i),
-                    elevation = status.getElevationDegrees(i),
-                    azimuth = status.getAzimuthDegrees(i),
-                    usedInFix = status.usedInFix(i),
-                    carrierHz = if (status.hasCarrierFrequencyHz(i)) status.getCarrierFrequencyHz(i) else null,
-                )
-            }
-            val summary = SatSummary.summarize(sats)
-            val before = smoother.level
-            val level = smoother.update(summary.top4Cn0, fix = summary.used > 0)
-            val now = SystemClock.elapsedRealtime()
-            // Android keeps the last accuracy; only show it while fixes are recent
-            val accuracyFresh = now - lastLocationAt < 5_000
-            _state.update {
-                it.copy(
-                    sats = sats,
-                    summary = summary,
-                    signal = smoother.smoothed,
-                    level = level,
-                    accuracy = if (level != SignalLevel.SEARCHING && accuracyFresh) it.accuracy else null,
-                    searchingSince = if (level == SignalLevel.SEARCHING) (it.searchingSince ?: now) else null,
-                )
-            }
-            if (level != before) Timber.i("Signal $before -> $level (${SatSummary.summaryLine(summary)})")
-            if (now - lastSummaryLog >= 10_000) {
-                lastSummaryLog = now
-                val s = _state.value
-                Timber.d(
-                    "SAT ${SatSummary.summaryLine(summary)} | ${s.level} " +
-                        "${s.signal?.let { String.format(Locale.US, "%.1f", it) } ?: "-"} acc ${s.accuracy ?: "-"}"
-                )
-            }
+    /** Back to Searching: no satellites, no accuracy, the search timer running. Caller holds the lock. */
+    private fun toSearching(now: Long) {
+        smoother.reset()
+        _state.update {
+            it.copy(
+                sats = emptyList(), summary = null, signal = null, level = SignalLevel.SEARCHING, accuracy = null,
+                searchingSince = it.searchingSince ?: now,
+            )
         }
     }
 
-    private val locationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            // Passive: fixes from the network provider (no satellites) must not count
-            if (location.provider != LocationManager.GPS_PROVIDER) return
-            lastLocationAt = SystemClock.elapsedRealtime()
-            if (location.hasAccuracy()) _state.update { it.copy(accuracy = location.accuracy.toDouble()) }
+    private inner class Listeners(private val gen: Int) {
+        val gnss = object : GnssStatus.Callback() {
+            override fun onStopped() {
+                synchronized(this@GnssMonitor) {
+                    if (gen != generation) return
+                    Timber.i("GNSS stopped: Searching")
+                    toSearching(SystemClock.elapsedRealtime())
+                }
+            }
+
+            override fun onSatelliteStatusChanged(status: GnssStatus) {
+                val sats = (0 until status.satelliteCount).map { i ->
+                    Sat(
+                        constellation = status.getConstellationType(i),
+                        svid = status.getSvid(i),
+                        cn0 = status.getCn0DbHz(i),
+                        elevation = status.getElevationDegrees(i),
+                        azimuth = status.getAzimuthDegrees(i),
+                        usedInFix = status.usedInFix(i),
+                        carrierHz = if (status.hasCarrierFrequencyHz(i)) status.getCarrierFrequencyHz(i) else null,
+                    )
+                }
+                synchronized(this@GnssMonitor) {
+                    if (gen != generation) return
+                    onReport(sats)
+                }
+            }
         }
 
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {}
-        @Deprecated("Android 8 still calls it")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        val location = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                // Passive: fixes from the network provider (no satellites) must not count
+                if (location.provider != LocationManager.GPS_PROVIDER) return
+                synchronized(this@GnssMonitor) {
+                    if (gen != generation) return
+                    lastLocationAt = SystemClock.elapsedRealtime()
+                    // Not beside "Searching": the next satellite report brings it back once there is a fix again
+                    if (location.hasAccuracy() && _state.value.level != SignalLevel.SEARCHING) {
+                        _state.update { it.copy(accuracy = location.accuracy.toDouble()) }
+                    }
+                }
+            }
+
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+            @Deprecated("Android 8 still calls it")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        }
+    }
+
+    /** One satellite report. Caller holds the lock and has checked the generation. */
+    private fun onReport(sats: List<Sat>) {
+        val summary = SatSummary.summarize(sats)
+        val before = smoother.level
+        val level = smoother.update(summary.top4Cn0, fix = summary.used > 0)
+        val now = SystemClock.elapsedRealtime()
+        lastStatusAt = now
+        // Android keeps the last accuracy; only show it while fixes are recent
+        val accuracyFresh = now - lastLocationAt < ACCURACY_STALE_MS
+        _state.update {
+            it.copy(
+                sats = sats,
+                summary = summary,
+                signal = smoother.smoothed,
+                level = level,
+                accuracy = if (level != SignalLevel.SEARCHING && accuracyFresh) it.accuracy else null,
+                searchingSince = if (level == SignalLevel.SEARCHING) (it.searchingSince ?: now) else null,
+            )
+        }
+        if (level != before) Timber.i("Signal $before -> $level (${SatSummary.summaryLine(summary)})")
+        if (now - lastSummaryLog >= 10_000) {
+            lastSummaryLog = now
+            val s = _state.value
+            Timber.d(
+                "SAT ${SatSummary.summaryLine(summary)} | ${s.level} " +
+                    "${s.signal?.let { String.format(Locale.US, "%.1f", it) } ?: "-"} acc ${s.accuracy ?: "-"}"
+            )
+        }
     }
 
     companion object {
+        /** A satellite report older than this counts as gone */
+        const val STALE_MS = 3_000L
+
+        /** A fix older than this: accuracy no longer shown (looser, in case Karoo's GPS ever fixes less often) */
+        const val ACCURACY_STALE_MS = 5_000L
+
         @Volatile
         private var instance: GnssMonitor? = null
 
