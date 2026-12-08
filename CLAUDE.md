@@ -11,7 +11,12 @@ file, `KarooExtension` service with `DataTypeImpl` fields.
 ## Status
 
 **0.1.0 (plan step 2, 2026-12-08):** the real fields. Running on the author's Karoo 2 since 2026-12-08 07:50
-(previews and live values checked; Sky View key added after the first look). Ride file not yet checked.
+(previews and live values checked; Sky View key added after the first look). **Ride file checked** on a recorded
+13-minute walk in leafless winter woods (2026-12-08 08:40, build 2b00046): intervals.icu (Hammerhead's own
+connection, custom streams with record fields `GPS Signal`, `GPS Sats Used`, `GPS Accuracy`) showed all three for
+the whole walk: signal mostly 30-34 dB-Hz (Fair), sats 11-15, accuracy about 3.2 m with two 9.6 m spikes. The strip
+then read "Signal on last ride 13:33", mostly Fair with short Good stretches; in the open the same morning it was
+Good to Excellent. A Coros Pace 3 recorded alongside as a reference track (1194 m against the Karoo's 1229 m).
 
 Step 1, the probe (0.0.1-probe), answered (Karoo 2, 2026-12-08): GnssStatus works after the adb grant; the Karoo 2
 reports GPS, GLONASS and BeiDou; top-4 C/N0 about 21-33 dB-Hz indoors by a window, 38-40 outside (peak 42.6); Karoo's

@@ -105,7 +105,7 @@ class GpsFieldRenderer(
         drawAligned(valuePaint, word, textLeft, band.right, wordBaseline)
         if (hasDetail) {
             val p = Paint(labelPaint).apply { color = muted; textSize = labelPaint.textSize * 1.05f }
-            drawAligned(p, detail!!, textLeft, band.right, band.bottom - band.height() * 0.1f, fit = true)
+            drawAligned(p, detail, textLeft, band.right, band.bottom - band.height() * 0.1f, fit = true)
         }
     }
 
@@ -142,7 +142,7 @@ class GpsFieldRenderer(
         }
         if (hasDetail) {
             val p = Paint(labelPaint).apply { color = muted }
-            drawAligned(p, detail!!, band.left, band.right, band.bottom - band.height() * 0.08f, fit = true)
+            drawAligned(p, detail, band.left, band.right, band.bottom - band.height() * 0.08f, fit = true)
         }
     }
 
@@ -174,7 +174,7 @@ class GpsFieldRenderer(
         canvas.drawText(unitText, x + 3 * dotR + valuePaint.measureText(main), baseline, small)
         if (hasDetail) {
             val p = Paint(labelPaint).apply { color = muted }
-            drawAligned(p, secondary!!, band.left, band.right, band.bottom - band.height() * 0.08f, fit = true)
+            drawAligned(p, secondary, band.left, band.right, band.bottom - band.height() * 0.08f, fit = true)
         }
     }
 
