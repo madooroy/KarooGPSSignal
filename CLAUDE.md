@@ -99,6 +99,13 @@ the time").
   (the cloud session cannot create releases or push tags).
 - awesome-karoo (<https://github.com/timklge/awesome-karoo>): entries now live in `extensions.json` (validated by
   `extensions.schema.json`), not the README. Pull request from the author's fork, branched from upstream `master`.
+- **0.1.0 released 2026-12-08** (tag v0.1.0 on main after PR #1, versionCode 2): assets `karoo-gps-signal-0.1.0.apk`
+  (2.9 MB, release build from the laptop, installed on the Karoo 2 first) and `manifest.json`; both download, the
+  latest-release manifest URL answers. Reviews before it: two passes by an independent agent and `codex review` on
+  the laptop (no findings). Next release: versionCode 3.
+- awesome-karoo pull request #111 (<https://github.com/timklge/awesome-karoo/pull/111>, 2026-12-08) from the fork's
+  branch `karoo-gps-signal` (one commit on upstream `master` d514059): entry "KarooGPSSignal", compatibility "both",
+  tags data-fields, gps, satellites, fit-recording. The fork's own `master` lags upstream (14 commits behind then).
 
 ## Lessons carried over from Pinion
 
