@@ -8,6 +8,7 @@ package io.github.madooroy.gpssignal
 class SignalHistory(private val rollingSeconds: Int = 600) {
     private val rolling = ArrayDeque<Double?>()
     private val ride = ArrayList<Double?>()
+    @Volatile
     var rideActive = false
         private set
 

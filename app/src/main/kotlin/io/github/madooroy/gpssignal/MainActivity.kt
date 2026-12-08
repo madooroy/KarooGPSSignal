@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             monitor.restartIfNeeded()
         } else {
             askedAndRefused = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
-            monitor.restartIfNeeded() // updates the state's permission flag for the screen
+            monitor.restartIfNeeded()
             // The state may not change (still no permission), so redraw the advice and the button here
             status.text = render(monitor.state.value)
             allow.text = if (askedAndRefused) "Open settings to allow location" else "Allow precise location"

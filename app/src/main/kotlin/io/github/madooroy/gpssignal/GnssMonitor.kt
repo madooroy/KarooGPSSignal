@@ -157,7 +157,7 @@ class GnssMonitor private constructor(private val context: Context) {
         } catch (e: Exception) {
             Timber.e(e, "Could not start the monitor")
             stopListeners()
-            _state.update { it.copy(running = false) }
+            _state.update { it.copy(running = false, searchingSince = null) }
         }
     }
 
@@ -225,7 +225,10 @@ class GnssMonitor private constructor(private val context: Context) {
                 synchronized(this@GnssMonitor) {
                     if (gen != generation) return
                     lastLocationAt = SystemClock.elapsedRealtime()
-                    if (location.hasAccuracy()) _state.update { it.copy(accuracy = location.accuracy.toDouble()) }
+                    // Not beside "Searching": the next satellite report brings it back once there is a fix again
+                    if (location.hasAccuracy() && _state.value.level != SignalLevel.SEARCHING) {
+                        _state.update { it.copy(accuracy = location.accuracy.toDouble()) }
+                    }
                 }
             }
 
@@ -244,7 +247,7 @@ class GnssMonitor private constructor(private val context: Context) {
         val now = SystemClock.elapsedRealtime()
         lastStatusAt = now
         // Android keeps the last accuracy; only show it while fixes are recent
-        val accuracyFresh = now - lastLocationAt < STALE_MS
+        val accuracyFresh = now - lastLocationAt < ACCURACY_STALE_MS
         _state.update {
             it.copy(
                 sats = sats,
@@ -267,8 +270,11 @@ class GnssMonitor private constructor(private val context: Context) {
     }
 
     companion object {
-        /** A report (or fix) older than this counts as gone */
+        /** A satellite report older than this counts as gone */
         const val STALE_MS = 3_000L
+
+        /** A fix older than this: accuracy no longer shown (looser, in case Karoo's GPS ever fixes less often) */
+        const val ACCURACY_STALE_MS = 5_000L
 
         @Volatile
         private var instance: GnssMonitor? = null

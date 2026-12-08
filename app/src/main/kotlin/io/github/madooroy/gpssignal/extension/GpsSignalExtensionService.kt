@@ -12,6 +12,7 @@ import io.hammerhead.karooext.models.DeveloperField
 import io.hammerhead.karooext.models.FieldValue
 import io.hammerhead.karooext.models.FitEffect
 import io.hammerhead.karooext.models.RideState
+import io.hammerhead.karooext.models.StreamState
 import io.hammerhead.karooext.models.WriteToRecordMesg
 import io.hammerhead.karooext.models.WriteToSessionMesg
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.roundToInt
@@ -118,8 +120,11 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
         Timber.i("Ride file: recording the GPS signal")
         val job = scope.launch {
             var lastSession: Pair<Int?, Int>? = null
-            var ticks = 0
-            karooSystem.streamDataFlow(DataType.Type.ELAPSED_TIME).collect {
+            // Whole seconds of recording time: one write per second, whatever the stream's own rate (second review)
+            karooSystem.streamDataFlow(DataType.Type.ELAPSED_TIME)
+                .mapNotNull { (it as? StreamState.Streaming)?.dataPoint?.singleValue?.let { ms -> (ms / 1000).toLong() } }
+                .distinctUntilChanged()
+                .collect { second ->
                 if (ride.value !is RideState.Recording) return@collect
                 val s = monitor.state.value
                 val signal = s.signal
@@ -135,7 +140,7 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
                         ),
                     )
                 }
-                if (++ticks % 10 == 0) {
+                if (second % 10 == 0L) {
                     val stats = history.rideStats()
                     val now = stats.averageSignal?.roundToInt() to stats.weakSeconds
                     if (now != lastSession) {
