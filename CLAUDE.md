@@ -5,12 +5,13 @@ PinionKarooExtension (<https://github.com/madooroy/PinionKarooExtension>): same 
 file, `KarooExtension` service with `DataTypeImpl` fields.
 
 - Repo `madooroy/KarooGPSSignal`, package / applicationId `io.github.madooroy.gpssignal`, extension id `gpssignal`.
-- Author's Karoo: Karoo 2 (Android 8.1, GPS + GLONASS + QZSS, single band). Karoo 3: Android 13, L1 + L5, also Galileo
+- Author's Karoo: Karoo 2 (Android 8.1, single band; reports GPS, GLONASS and BeiDou). Karoo 3: Android 13, L1 + L5, also Galileo
   and BeiDou.
 
 ## Status
 
-**0.1.0 (plan step 2, 2026-12-08):** the real fields. Not yet run on the Karoo when written.
+**0.1.0 (plan step 2, 2026-12-08):** the real fields. Running on the author's Karoo 2 since 2026-12-08 07:50
+(previews and live values checked; Sky View key added after the first look). Ride file not yet checked.
 
 Step 1, the probe (0.0.1-probe), answered (Karoo 2, 2026-12-08): GnssStatus works after the adb grant; the Karoo 2
 reports GPS, GLONASS and BeiDou; top-4 C/N0 about 21-33 dB-Hz indoors by a window, 38-40 outside (peak 42.6); Karoo's
@@ -51,7 +52,7 @@ or without a fix, uint32), written every 10 s when changed. Developer field numb
   one bitmap per field in Karoo's fonts (`relative`, `ibm-plex-sans-condensed`), label top right, transparent
   background, redraw at most once a second. `res/layout/field_image.xml`.
 - `extension/SatsUsedDataType.kt`: the numeric GPS Sats field.
-- `MainActivity.kt`: permission (Karoo 3), live status, desk test switch.
+- `MainActivity.kt`: asks for location (Android's prompt works on the Karoo 2 too), live status, desk test switch.
 
 ## Build and install (author's laptop)
 
@@ -63,11 +64,26 @@ or without a fix, uint32), written every 10 s when changed. Developer field numb
 - CI (`.github/workflows/build.yml`) runs `testDebugUnitTest assembleDebug` on every push, reading karoo-ext with
   the workflow's `GITHUB_TOKEN`, and keeps the debug APK as an artifact.
 
+## Releases
+
+- The version lives in `app/build.gradle.kts` (`versionName`, `versionCode`; the `KarooExtension` constructor takes
+  `BuildConfig.VERSION_NAME`) and in `app/manifest.json` (`latestVersion`, `latestVersionCode`, `latestApkUrl`,
+  `releaseNotes`). `ReleaseVersionTest` fails unless they agree and the APK URL names the release's APK.
+- The app points Karoo at `releases/latest/download/manifest.json` (meta-data `io.hammerhead.karooext.MANIFEST_URL`),
+  so the release must be marked Latest and carry two assets: `karoo-gps-signal-<version>.apk` (the release APK,
+  renamed) and `manifest.json` (copied from `app/`). Forgetting the manifest gives a 404; check both download.
+- Steps: bump the version in both places, `testDebugUnitTest assembleRelease` on the laptop (its debug key signs
+  release builds, so updates install over earlier ones), then a GitHub release tagged `v<version>` on the website
+  (the cloud session cannot create releases or push tags).
+- awesome-karoo (<https://github.com/timklge/awesome-karoo>): entries now live in `extensions.json` (validated by
+  `extensions.schema.json`), not the README. Pull request from the author's fork, branched from upstream `master`.
+
 ## Lessons carried over from Pinion
 
 - Karoo caches a field's title in the profile: a changed `displayName` shows only after re-adding the field.
 - In the profile editor Karoo draws its own sample (42) for numeric fields.
 - `ViewEmitter.updateView` drops updates faster than about 1 Hz (graphical fields, step 2).
 - RemoteViews on Android 8 rejects some setters; draw graphical fields into one bitmap (Pinion's `SplitFieldRenderer`).
-- After a reinstall Karoo may not bind the extension again; restart the Karoo.
+- After an uninstall and reinstall Karoo may not bind the extension again; restart the Karoo. An `adb install -r` over
+  the installed app needed no restart (2026-12-08: the fields redrew in the new version while on screen).
 - Notes kept outside the repo (`C:\dev\notes\KarooLive\HandoffGpsSignal.md`); never commit them.

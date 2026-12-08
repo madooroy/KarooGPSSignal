@@ -104,7 +104,7 @@ class GnssMonitor private constructor(private val context: Context) {
         val permitted = hasPermission()
         _state.update { it.copy(permission = permitted) }
         if (!permitted) {
-            Timber.w("No ACCESS_FINE_LOCATION: grant it with adb (Karoo 2) or open GPS Signal (Karoo 3)")
+            Timber.w("No ACCESS_FINE_LOCATION: open GPS Signal once and allow location (or grant it with adb)")
             return
         }
         val t = HandlerThread("gnss-monitor").also { it.start() }

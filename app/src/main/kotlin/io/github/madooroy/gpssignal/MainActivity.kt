@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Opened from the Karoo app list. Asks for the location permission (on a Karoo 3; on a Karoo 2 grant it with adb),
+ * Opened from the Karoo app list. Asks for the location permission (Android's prompt, Karoo 2 and 3; adb also works),
  * and shows what the fields would show. Passive like the fields, so with the Karoo's GPS off it shows Searching; the
  * desk-test button asks the GPS for fixes itself while this screen is open (never kept).
  */
@@ -93,7 +93,7 @@ class MainActivity : Activity() {
 
     private fun render(s: GpsState): String = buildString {
         if (!s.permission) {
-            append("No location permission.\n\nKaroo 2: run\nadb shell pm grant $packageName android.permission.ACCESS_FINE_LOCATION\n")
+            append("No location permission.\n\nClose and reopen GPS Signal and allow location, or run\nadb shell pm grant $packageName android.permission.ACCESS_FINE_LOCATION\n")
             return@buildString
         }
         val word = s.level.name.lowercase().replaceFirstChar { it.uppercase() }
