@@ -1,15 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Probe build: one plain numeric field so the probe can be watched on a ride page. The real fields come in
-     plan step 2. typeIds must match the Kotlin constants. -->
+<!-- typeIds must match the Kotlin constants (SatsUsedDataType.TYPE_ID, GpsField). Drawn fields are graphical. -->
 <ExtensionInfo
     displayName="@string/extension_name"
-    fitFile="false"
+    fitFile="true"
     icon="@drawable/ic_gps_signal"
     id="gpssignal">
+    <DataType
+        description="@string/gps_signal_description"
+        displayName="@string/gps_signal"
+        graphical="true"
+        icon="@drawable/ic_gps_signal"
+        typeId="gps_signal" />
     <DataType
         description="@string/sats_used_description"
         displayName="@string/sats_used"
         graphical="false"
         icon="@drawable/ic_gps_signal"
         typeId="sats_used" />
+    <DataType
+        description="@string/satellites_description"
+        displayName="@string/satellites"
+        graphical="true"
+        icon="@drawable/ic_gps_signal"
+        typeId="satellites" />
+    <DataType
+        description="@string/gps_accuracy_description"
+        displayName="@string/gps_accuracy"
+        graphical="true"
+        icon="@drawable/ic_gps_signal"
+        typeId="gps_accuracy" />
+    <DataType
+        description="@string/sky_view_description"
+        displayName="@string/sky_view"
+        graphical="true"
+        icon="@drawable/ic_gps_signal"
+        typeId="sky_view" />
+    <DataType
+        description="@string/signal_ride_description"
+        displayName="@string/signal_ride"
+        graphical="true"
+        icon="@drawable/ic_gps_signal"
+        typeId="signal_ride" />
 </ExtensionInfo>

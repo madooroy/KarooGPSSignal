@@ -3,7 +3,17 @@
     <string name="app_name">GPS Signal</string>
     <string name="extension_name">GPS Signal</string>
 
-    <!-- Karoo wraps titles longer than about 9-10 characters in a half-width field -->
+    <!-- Karoo wraps titles longer than about 9-10 characters in a half-width field; drawn fields draw their own -->
+    <string name="gps_signal">GPS Signal</string>
+    <string name="gps_signal_description">Signal bars and level (Searching, Poor, Weak, Fair, Good, Excellent) from the four strongest satellites</string>
     <string name="sats_used">GPS Sats</string>
-    <string name="sats_used_description">Satellites used in the GPS fix (probe build)</string>
+    <string name="sats_used_description">Satellites used in the GPS fix, as a plain number</string>
+    <string name="satellites">Satellites</string>
+    <string name="satellites_description">Satellites used / in view, with the constellations used</string>
+    <string name="gps_accuracy">GPS Accuracy</string>
+    <string name="gps_accuracy_description">Estimated position accuracy in your units, with the other unit below</string>
+    <string name="sky_view">Sky View</string>
+    <string name="sky_view_description">Where the satellites are in the sky: filled = used, hollow = tracked, size = signal. Best in a large cell</string>
+    <string name="signal_ride">Signal on Ride</string>
+    <string name="signal_ride_description">The signal over the whole ride (the last 10 minutes before a ride). Best in a full-width cell</string>
 </resources>
