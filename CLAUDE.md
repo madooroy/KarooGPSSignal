@@ -85,6 +85,9 @@ like GPS; probe leftovers removed. **Open, needs a Karoo 3:** Android 10+ delive
 as in use, unless it has background location; whether Karoo's binding of the extension service passes that on is
 unknown. If a Karoo 3 rider sees Searching with the status screen closed, add ACCESS_BACKGROUND_LOCATION ("Allow all
 the time").
+**First Karoo 3 report (2026-12-08, about 10:25):** Lee A Dorney, who asked for the extension on the Hammerhead Karoo
+Facebook group, replied to the release post that 0.1.0 "works fine on a k3". No screenshot yet; whether the fields
+showed values with the GPS Signal app closed was not stated, but riders do not keep it open, so likely yes.
 
 ## Releases
 
