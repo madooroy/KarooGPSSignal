@@ -22,6 +22,7 @@ class SatsUsedDataType(private val probe: GnssProbe, extension: String) : DataTy
 
     override fun startStream(emitter: Emitter<StreamState>) {
         Timber.d("Start $typeId stream")
+        probe.restartIfNeeded()
         val job = CoroutineScope(Dispatchers.IO).launch {
             probe.state
                 .map { it.toStreamState() }

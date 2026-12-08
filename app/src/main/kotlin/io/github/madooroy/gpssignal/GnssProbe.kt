@@ -200,7 +200,9 @@ class GnssProbe private constructor(private val context: Context) {
                 )
             }
             val summary = SatSummary.summarize(sats)
-            _state.update { it.copy(summary = summary, callbacks = it.callbacks + 1) }
+            // A satellite report means GNSS is running, even if its "started" event came before we registered
+            // (seen 2026-12-08: Karoo's GPS was already on, so onStarted never reached us)
+            _state.update { it.copy(summary = summary, callbacks = it.callbacks + 1, gnssStarted = true) }
             val now = SystemClock.elapsedRealtime()
             if (now - lastSummaryLog >= 1000) {
                 lastSummaryLog = now

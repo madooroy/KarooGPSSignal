@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Locale
@@ -37,6 +38,17 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
         Timber.i("Extension service created")
         probe = GnssProbe.get(this)
         probe.acquire(HOLDER)
+        // The service starts before an adb permission grant (seen 2026-12-08: it stayed stopped until the status
+        // screen was opened). Check again every 15 s, so the grant alone is enough.
+        scope.launch {
+            while (true) {
+                delay(15_000)
+                if (!probe.state.value.running && probe.hasPermission()) {
+                    Timber.i("Location permission now granted: starting the probe")
+                    probe.restartIfNeeded()
+                }
+            }
+        }
         karooSystem = KarooSystemService(this)
         karooSystem.connect { connected ->
             Timber.i("Karoo system connected=$connected")
