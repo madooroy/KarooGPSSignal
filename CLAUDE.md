@@ -26,7 +26,7 @@ BeiDou satellites can report elevation 0 / azimuth 0 (position unknown).
 | `sats_used` | GPS Sats | numeric (Karoo draws it) | satellites used |
 | `satellites` | Satellites | drawn | used/in view; below: used per constellation |
 | `gps_accuracy` | GPS Accuracy | drawn | coloured dot (<=5 m green, <=15 amber, else red), profile unit big, other below |
-| `sky_view` | Sky View | drawn | horizon + 45 deg rings, north up; GPS circle, GLONASS diamond, Galileo square, BeiDou triangle; filled = used, hollow = tracked; size = C/N0; legend when wide |
+| `sky_view` | Sky View | drawn | horizon + 45 deg rings, north up; GPS circle, GLONASS diamond, Galileo square, BeiDou triangle; filled = used, hollow = tracked; size = C/N0; key of the constellations seen: beside the circle in a wide cell (with used/tracked counts), below it in a tall one, else in the title row |
 | `signal_ride` | Signal on Ride | drawn | bars over the ride (mean per column), colour = level; last 10 min before a ride; ride length top left |
 
 Levels (`SignalLevel`, top-4 C/N0 smoothed by `SignalSmoother`, alpha 0.3): Poor < 24 <= Weak < 29 <= Fair < 34 <= Good

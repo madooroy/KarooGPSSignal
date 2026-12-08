@@ -179,14 +179,45 @@ class GpsFieldRenderer(
     }
 
     // ---- Sky view: horizon and 45 deg rings, north up; one shape per constellation, size = signal,
-    //      filled = used in the fix, hollow = tracked; a legend on the left when the cell is wide enough
+    //      filled = used in the fix, hollow = tracked; a key of the constellations seen (beside, below or in
+    //      the title row, whichever the cell has room for)
 
     fun sky(sats: List<Sat>) {
-        label("Sky view")
-        val side = min(band.width(), band.height())
-        val legendRoom = band.width() - side >= 70f * density
-        val cx = if (legendRoom) band.right - side / 2f else band.centerX()
-        val cy = band.centerY()
+        // Key: the constellations being tracked, symbol and name, in a fixed order (GPS first)
+        val order = listOf(1, 3, 6, 5, 4)
+        val present = sats.filter { it.cn0 > 0f }.map { it.constellation }.distinct()
+            .sortedBy { order.indexOf(it).let { i -> if (i < 0) 99 else i } }
+        val keyPaint = Paint(labelPaint).apply { color = fg; textAlign = Paint.Align.LEFT; textSize = labelPaint.textSize * 0.95f }
+        val sym = keyPaint.textSize * 0.36f
+        fun itemWidth(c: Int) = 3.2f * sym + keyPaint.measureText(SatSummary.constellationName(c))
+        val itemGap = keyPaint.textSize * 0.9f
+        val rowWidth = present.sumOf { itemWidth(it).toDouble() }.toFloat() + itemGap * (present.size - 1).coerceAtLeast(0)
+        val rowH = keyPaint.textSize * 1.7f
+
+        // Where the key goes: beside a wide cell's circle, under a tall cell's circle, else in the title row
+        val sideRoom = band.width() - min(band.width(), band.height()) >= 70f * density
+        val bottomRoom = !sideRoom && present.isNotEmpty() && band.height() - band.width() >= rowH && rowWidth <= band.width()
+        val headerRoom = !sideRoom && !bottomRoom && present.isNotEmpty()
+
+        // In the title row the key takes the left side, so the title shrinks to the right
+        if (headerRoom) {
+            val caps = Rect()
+            labelPaint.getTextBounds("GPS", 0, 3, caps)
+            val baseline = (headerHeight + caps.height()) / 2f
+            val room = width * 0.5f
+            if (rowWidth > room) keyPaint.textSize *= room / rowWidth
+            drawKeyRow(present, pad, baseline, keyPaint)
+            labelPaint.textAlign = Paint.Align.RIGHT
+            labelPaint.color = fg
+            fitted(labelPaint, "SKY VIEW", width - pad, baseline, width * 0.45f)
+        } else {
+            label("Sky view")
+        }
+
+        val circleArea = if (bottomRoom) RectF(band.left, band.top, band.right, band.bottom - rowH) else band
+        val side = min(circleArea.width(), circleArea.height())
+        val cx = if (sideRoom) band.right - side / 2f else circleArea.centerX()
+        val cy = circleArea.centerY()
         val r = side / 2f - 7f * density
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * density; color = off }
         canvas.drawCircle(cx, cy, r, ring)
@@ -218,24 +249,31 @@ class GpsFieldRenderer(
             shape(sat.constellation, x, y, size, p)
         }
 
-        if (legendRoom) {
-            val rows = sats.groupBy { it.constellation }
-                .filterValues { list -> list.any { it.cn0 > 0f } }
-                .toList()
-                .sortedByDescending { (_, list) -> list.count { it.usedInFix } }
-                .take(5)
-            val p = Paint(labelPaint).apply { color = fg; textAlign = Paint.Align.LEFT }
-            val lineH = p.textSize * 1.45f
-            var y = band.top + p.textSize
-            val sym = p.textSize * 0.38f
-            for ((c, list) in rows) {
-                val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = constellationColor(c) }
-                shape(c, band.left + sym, y - p.textSize * 0.35f, sym, sp)
-                canvas.drawText("${SatSummary.constellationName(c)} ${list.count { it.usedInFix }}/${list.size}", band.left + 3 * sym, y, p)
+        if (bottomRoom) {
+            drawKeyRow(present, band.centerX() - rowWidth / 2f, band.bottom - rowH * 0.3f, keyPaint)
+        } else if (sideRoom) {
+            // One line per constellation, with used / tracked counts
+            val lineH = keyPaint.textSize * 1.45f
+            var y = band.top + keyPaint.textSize
+            for (c in present.take(5)) {
+                val list = sats.filter { it.constellation == c }
+                shape(c, band.left + sym, y - keyPaint.textSize * 0.35f, sym, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = constellationColor(c) })
+                canvas.drawText("${SatSummary.constellationName(c)} ${list.count { it.usedInFix }}/${list.size}", band.left + 3 * sym, y, keyPaint)
                 y += lineH
             }
-            val hint = Paint(labelPaint).apply { color = muted; textAlign = Paint.Align.LEFT; textSize = labelPaint.textSize * 0.85f }
-            if (y + lineH < band.bottom) canvas.drawText("filled = used", band.left, band.bottom - 2f * density, hint)
+        }
+    }
+
+    /** Symbol and name per constellation on one line, starting at [x] */
+    private fun drawKeyRow(constellations: List<Int>, x: Float, baseline: Float, p: Paint) {
+        val sym = p.textSize * 0.36f
+        val gap = p.textSize * 0.9f
+        var cx = x
+        for (c in constellations) {
+            shape(c, cx + sym, baseline - p.textSize * 0.35f, sym, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = constellationColor(c) })
+            val name = SatSummary.constellationName(c)
+            canvas.drawText(name, cx + 3.2f * sym, baseline, p)
+            cx += 3.2f * sym + p.measureText(name) + gap
         }
     }
 
