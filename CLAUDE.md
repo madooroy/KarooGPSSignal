@@ -109,6 +109,8 @@ showed values with the GPS Signal app closed was not stated, but riders do not k
 - awesome-karoo pull request #111 (<https://github.com/timklge/awesome-karoo/pull/111>, 2026-12-08) from the fork's
   branch `karoo-gps-signal` (one commit on upstream `master` d514059): entry "KarooGPSSignal", compatibility "both",
   tags data-fields, gps, satellites, fit-recording. The fork's own `master` lags upstream (14 commits behind then).
+  **Merged by timklge 2026-12-09 07:42.** (The "Deploy site to GitHub Pages" run on the PR showed "No jobs were run":
+  that workflow skips fork PRs; harmless.)
 
 ## Lessons carried over from Pinion
 
