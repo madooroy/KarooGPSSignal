@@ -23,6 +23,8 @@ import java.util.Locale
 data class GpsState(
     val running: Boolean = false,
     val permission: Boolean = true,
+    /** Android 10+ only: location is allowed while in use but not "all the time", so nothing comes during a ride */
+    val needsBackground: Boolean = false,
     /** Latest satellites (for the sky view); empty until the first report */
     val sats: List<Sat> = emptyList(),
     val summary: Summary? = null,
@@ -131,9 +133,24 @@ class GnssMonitor private constructor(private val context: Context) {
     fun hasPermission() =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** True on Android 10+ when "Allow all the time" is missing; never on Android 8/9 (Karoo 2), which has no such split */
+    fun needsBackgroundPermission() =
+        android.os.Build.VERSION.SDK_INT >= 29 &&
+            context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
+
+    /** Re-read the permissions (after the status screen asked, or a settings change) so the fields show the right hint */
+    @Synchronized
+    fun refreshPermissions() {
+        _state.update { it.copy(permission = hasPermission(), needsBackground = needsBackgroundPermission()) }
+    }
+
     private fun start() {
         val permitted = hasPermission()
-        _state.update { it.copy(permission = permitted) }
+        val needsBackground = needsBackgroundPermission()
+        _state.update { it.copy(permission = permitted, needsBackground = needsBackground) }
+        if (permitted && needsBackground) {
+            Timber.w("Location allowed only while in use: on Android 10+ nothing arrives during a ride; open GPS Signal and choose Allow all the time")
+        }
         if (!permitted) {
             Timber.w("No ACCESS_FINE_LOCATION: open GPS Signal once and allow precise location (or grant it with adb)")
             return
@@ -148,7 +165,10 @@ class GnssMonitor private constructor(private val context: Context) {
         lastStatusAt = now
         lastLocationAt = 0L
         // A fresh state: nothing from an earlier run carries over
-        _state.value = GpsState(running = true, permission = true, ownRequest = _state.value.ownRequest, searchingSince = now)
+        _state.value = GpsState(
+            running = true, permission = true, needsBackground = needsBackground, ownRequest = _state.value.ownRequest,
+            searchingSince = now,
+        )
         try {
             val provider = if (_state.value.ownRequest) LocationManager.GPS_PROVIDER else LocationManager.PASSIVE_PROVIDER
             lm.requestLocationUpdates(provider, 1000L, 0f, l.location, t.looper)
@@ -163,7 +183,10 @@ class GnssMonitor private constructor(private val context: Context) {
 
     private fun stop() {
         stopListeners()
-        _state.value = GpsState(permission = _state.value.permission, ownRequest = _state.value.ownRequest)
+        _state.value = GpsState(
+            permission = _state.value.permission, needsBackground = _state.value.needsBackground,
+            ownRequest = _state.value.ownRequest,
+        )
         Timber.i("Monitor stopped")
     }
 

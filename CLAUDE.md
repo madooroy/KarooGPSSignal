@@ -85,6 +85,12 @@ like GPS; probe leftovers removed. **Open, needs a Karoo 3:** Android 10+ delive
 as in use, unless it has background location; whether Karoo's binding of the extension service passes that on is
 unknown. If a Karoo 3 rider sees Searching with the status screen closed, add ACCESS_BACKGROUND_LOCATION ("Allow all
 the time").
+**Karoo 3, confirmed (2026-12-13):** Chris Heck on Facebook: on his K3 (latest firmware, also Ki2 and myWindsock
+extensions) the status screen's desk test worked but on the ride every field stayed on Searching. That is the
+while-in-use restriction. 0.1.1 adds ACCESS_BACKGROUND_LOCATION: the status screen asks for "Allow all the time"
+after precise location (Android 11+ answers by opening the app's location settings; after a refusal the button opens
+app settings), `GpsState.needsBackground` makes GPS Signal's detail line say "open GPS Signal: allow location all the
+time" while searching, and the service re-reads the permissions every 15 s. Karoo 2 (Android 8.1) is unaffected.
 **First Karoo 3 report (2026-12-08, about 10:25):** Lee A Dorney, who asked for the extension on the Hammerhead Karoo
 Facebook group, replied to the release post that 0.1.0 "works fine on a k3". No screenshot yet; whether the fields
 showed values with the GPS Signal app closed was not stated, but riders do not keep it open, so likely yes.
@@ -105,7 +111,7 @@ showed values with the GPS Signal app closed was not stated, but riders do not k
 - **0.1.0 released 2026-12-08** (tag v0.1.0 on main after PR #1, versionCode 2): assets `karoo-gps-signal-0.1.0.apk`
   (2.9 MB, release build from the laptop, installed on the Karoo 2 first) and `manifest.json`; both download, the
   latest-release manifest URL answers. Reviews before it: two passes by an independent agent and `codex review` on
-  the laptop (no findings). Next release: versionCode 3.
+  the laptop (no findings). 0.1.1 (versionCode 3) prepared 2026-12-13 for the Karoo 3 background location fix.
 - awesome-karoo pull request #111 (<https://github.com/timklge/awesome-karoo/pull/111>, 2026-12-08) from the fork's
   branch `karoo-gps-signal` (one commit on upstream `master` d514059): entry "KarooGPSSignal", compatibility "both",
   tags data-fields, gps, satellites, fit-recording. The fork's own `master` lags upstream (14 commits behind then).

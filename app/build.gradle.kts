@@ -12,8 +12,8 @@ android {
         // Karoo 2 runs Android 8.1 (API 27); Karoo 3 runs Android 13 (API 33)
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.1.1"
     }
 
     buildTypes {

@@ -105,6 +105,8 @@ class GpsDrawnDataType(
             GpsField.SIGNAL -> {
                 val detail = when {
                     !s.permission -> "needs location permission"
+                    // Android 10+ with "while in use" only: nothing arrives during a ride (Karoo 3, 2026-12-13)
+                    s.level == SignalLevel.SEARCHING && s.needsBackground -> "open GPS Signal: allow location all the time"
                     s.level == SignalLevel.SEARCHING -> s.searchingSince?.let {
                         "searching ${Units.duration((SystemClock.elapsedRealtime() - it) / 1000)}"
                     }

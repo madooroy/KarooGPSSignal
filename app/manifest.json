@@ -1,12 +1,12 @@
 {
   "label": "GPS Signal",
   "packageName": "io.github.madooroy.gpssignal",
-  "latestApkUrl": "https://github.com/madooroy/KarooGPSSignal/releases/download/v0.1.0/karoo-gps-signal-0.1.0.apk",
-  "latestVersion": "0.1.0",
-  "latestVersionCode": 2,
+  "latestApkUrl": "https://github.com/madooroy/KarooGPSSignal/releases/download/v0.1.1/karoo-gps-signal-0.1.1.apk",
+  "latestVersion": "0.1.1",
+  "latestVersionCode": 3,
   "developer": "madooroy",
   "description": "GPS signal data fields: signal bars and level from the strongest satellites, satellites used / in view, GPS accuracy in metres and feet, a sky view of the satellites like the classic Garmin satellite page, and the signal over the ride. Saves the signal, satellites and accuracy in the ride file. Reads the Karoo's own GPS and never switches it on. Unofficial: not affiliated with Hammerhead.",
-  "releaseNotes": "First release: GPS Signal, Satellites, GPS Accuracy, Sky View, Signal on Ride and GPS Sats fields, and the signal saved in the ride file. After installing, open GPS Signal once and allow location, then add the fields to a ride page.",
+  "releaseNotes": "Karoo 3: the fields stayed on Searching during a ride because Android only gave GPS Signal location while its own screen was open. Open GPS Signal once and choose Allow all the time; the GPS Signal field reminds you if it is missing. Karoo 2: no change.",
   "screenshotUrls": [
     "https://raw.githubusercontent.com/madooroy/KarooGPSSignal/main/docs/ride-page-levels.png",
     "https://raw.githubusercontent.com/madooroy/KarooGPSSignal/main/docs/sky-view.png"

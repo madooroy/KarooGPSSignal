@@ -73,6 +73,8 @@ class GpsSignalExtensionService : KarooExtension(EXTENSION_ID, BuildConfig.VERSI
         scope.launch {
             while (true) {
                 delay(15_000)
+                // Pick up a permission changed in Settings ("Allow all the time"), so the fields' hint updates
+                monitor.refreshPermissions()
                 if (!monitor.state.value.running && monitor.hasPermission()) monitor.restartIfNeeded()
             }
         }
