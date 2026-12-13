@@ -111,7 +111,7 @@ showed values with the GPS Signal app closed was not stated, but riders do not k
 - **0.1.0 released 2026-12-08** (tag v0.1.0 on main after PR #1, versionCode 2): assets `karoo-gps-signal-0.1.0.apk`
   (2.9 MB, release build from the laptop, installed on the Karoo 2 first) and `manifest.json`; both download, the
   latest-release manifest URL answers. Reviews before it: two passes by an independent agent and `codex review` on
-  the laptop (no findings). 0.1.1 (versionCode 3) prepared 2026-12-13 for the Karoo 3 background location fix.
+  the laptop (no findings). **0.1.1 released 2026-12-13** (tag v0.1.1 on main b84f6c0, versionCode 3) for the Karoo 3 background location fix: assets `karoo-gps-signal-0.1.1.apk` (2.9 MB, includes ACCESS_BACKGROUND_LOCATION) and `manifest.json`; the latest-release manifest URL serves 0.1.1. 0.1.0 had 64 APK downloads by then.
 - awesome-karoo pull request #111 (<https://github.com/timklge/awesome-karoo/pull/111>, 2026-12-08) from the fork's
   branch `karoo-gps-signal` (one commit on upstream `master` d514059): entry "KarooGPSSignal", compatibility "both",
   tags data-fields, gps, satellites, fit-recording. The fork's own `master` lags upstream (14 commits behind then).
