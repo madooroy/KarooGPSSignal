@@ -41,8 +41,10 @@ only while one of its fields is on screen or a ride is recording.
      ```
 3. On the Karoo open **GPS Signal** once and allow location.
    - **Karoo 3:** then tap **Allow location all the time** and choose **Allow all the time** in the settings page that
-     opens. During a ride GPS Signal runs in the background, and Android only lets it read the GPS there with that
-     setting; without it the fields stay on Searching (the GPS Signal field says so).
+     opens. During a ride GPS Signal runs in the background behind Karoo's ride screen. The Karoo 3 runs Android 13,
+     and since Android 10 an app in the background gets location only with that setting; without it the fields stay
+     on Searching (the GPS Signal field says so). The Karoo 2 runs Android 8.1, which has no such setting, so there
+     the first allow is all it takes.
    - Or, with adb: `adb shell pm grant io.github.madooroy.gpssignal android.permission.ACCESS_FINE_LOCATION`, and on a
      Karoo 3 also `adb shell pm grant io.github.madooroy.gpssignal android.permission.ACCESS_BACKGROUND_LOCATION`.
 4. Add the fields to a ride page.
@@ -50,7 +52,7 @@ only while one of its fields is on screen or a ride is recording.
 Later versions are offered by the Karoo itself (Extensions), from the update manifest attached to each release.
 
 Tested on a Karoo 2. On a Karoo 3, 0.1.0 showed Searching during rides (location was only allowed while the app was
-open); 0.1.1 asks for "Allow all the time" to fix that. Karoo 3 reports welcome as GitHub issues.
+open, an Android 10+ rule the Karoo 2's Android 8.1 does not have); 0.1.1 asks for "Allow all the time" to fix that. Karoo 3 reports welcome as GitHub issues.
 
 ## Logs
 
